@@ -3,6 +3,8 @@ package com.jxt.chronolog.service.service;
 
 import com.jxt.chronolog.domain.entity.User;
 
+import java.util.Map;
+
 /**
  * @description: 用户服务接口
  * @author: JXT
@@ -16,7 +18,9 @@ public interface UserService {
 
     String register(String username,String password,String email);
 
-    String login(String username,String password);
+    Map<String,String> login(String username, String password);
 
     String logout();
+
+    Map<String, String> refreshToken(String refreshToken);
 }

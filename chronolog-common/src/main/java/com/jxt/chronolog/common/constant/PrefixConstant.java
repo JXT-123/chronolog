@@ -11,5 +11,6 @@ package com.jxt.chronolog.common.constant;
 public class PrefixConstant {
 
     public static final String AUTH_USER_KEY_PREFIX= "auth:";
+    public static final String REFRESH_TOKEN_KEY_PREFIX= "refresh:";
 
 }

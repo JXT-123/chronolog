@@ -7,10 +7,9 @@ import com.jxt.chronolog.web.dto.RegisterDTO;
 import com.jxt.chronolog.web.dto.UserLoginDTO;
 import com.jxt.chronolog.web.vo.LoginResponseVO;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 /**
  * @description: 认证控制器
@@ -28,7 +27,7 @@ public class AuthController {
 
     /**
      * 注册接口
-     * @param registerDTO
+     * @param registerDTO 注册DTO
      * @return Result
      */
     @PostMapping("/register")
@@ -46,10 +45,26 @@ public class AuthController {
     @PostMapping("/login")
     public Result<LoginResponseVO> login(@RequestBody UserLoginDTO userLoginDTO){
 
-        String token = userService.login(userLoginDTO.getUsername(),userLoginDTO.getPassword());
+        Map<String,String> tokens = userService.login(userLoginDTO.getUsername(),userLoginDTO.getPassword());
 
-        return Result.success(new LoginResponseVO(token,"Bearer ",3600000));
+        return Result.success(new LoginResponseVO(
+                tokens.get("accessToken"),
+                tokens.get("refreshToken"),
+                "Bearer ",
+                54000));
 
+    }
+
+    @PostMapping("/refresh")
+    public Result<LoginResponseVO> refresh(@CookieValue("refreshToken") String refreshToken){
+
+        Map<String,String> tokens = userService.refreshToken(refreshToken);
+
+        return Result.success(new LoginResponseVO(
+                tokens.get("newAccessToken"),
+                tokens.get("newRefreshToken"),
+                "Bearer ",
+                54000));
     }
 
 

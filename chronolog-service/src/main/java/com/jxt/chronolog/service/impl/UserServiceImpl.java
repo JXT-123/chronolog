@@ -20,8 +20,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 import static com.jxt.chronolog.common.constant.PrefixConstant.AUTH_USER_KEY_PREFIX;
+import static com.jxt.chronolog.common.constant.PrefixConstant.REFRESH_TOKEN_KEY_PREFIX;
 
 /**
  * @description: 用户服务接口实现类
@@ -83,8 +87,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public String login(String username, String password) {
-
+    public Map<String, String> login(String username, String password) {
 
         // 1.委托AuthenticationManager authenticate进行用户认证
         UsernamePasswordAuthenticationToken authenticationUser =
@@ -96,20 +99,37 @@ public class UserServiceImpl implements UserService {
         String userId = securityUser.getUser().getId();
 
         // 3.将登录用户的信息存入Redis
-        String key = AUTH_USER_KEY_PREFIX +userId;
-        redisUtil.setObject(key,securityUser);
+        String key = AUTH_USER_KEY_PREFIX + userId;
+        redisUtil.setObject(key, securityUser);
+
+        // 4.生成uuid
+        String jti = UUID.randomUUID().toString();
+
+        // 5.生成Access Token 和 Refresh Token
+        String accessToken = JwtUtil.generateToken(userId);
+        String refreshToken = JwtUtil.generateRefreshToken(userId, jti);
+
+        // 6.将Refresh Token信息存入Redis
+        String refreshKey = REFRESH_TOKEN_KEY_PREFIX + jti;
+        redisUtil.set(refreshKey, refreshToken, 604800000);
 
         log.info("用户登录:{}-{}", username, LocalDateTime.now());
-        // 4.生成token, 并返回
-        return JwtUtil.generateToken(userId);
+
+        // 7.返回
+        Map<String, String> tokens = new HashMap<>();
+        tokens.put("accessToken", accessToken);
+        tokens.put("refreshToken", refreshToken);
+
+        return tokens;
     }
+
 
     @Override
     public String logout() {
 
         // 1.从SecurityContextHolder中获取认证信息
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if(authentication ==null || !authentication.isAuthenticated()) {
+        if (authentication == null || !authentication.isAuthenticated()) {
             throw new UserException(ResultStatus.UNAUTHORIZED);
         }
 
@@ -117,9 +137,33 @@ public class UserServiceImpl implements UserService {
         SecurityUser securityUser = (SecurityUser) authentication.getPrincipal();
 
         // 3.删除Redis中用户缓存
-        String key = "login:"+securityUser.getUser().getId();
+        String key = "login:" + securityUser.getUser().getId();
         redisUtil.del(key);
 
         return "";
+    }
+
+    @Override
+    public Map<String, String> refreshToken(String refreshToken) {
+
+        // 1. 验证refreshToken，获取Refresh Token中的信息: jti、userId
+        Map<String, String> tokenInfo = JwtUtil.verifyRefreshToken(refreshToken);
+
+        // 2. 查询redis是否存在缓存
+        String refreshKey = REFRESH_TOKEN_KEY_PREFIX + tokenInfo.get("jti");
+        if(!redisUtil.hasKey(refreshKey)){
+            log.info("Token刷新错误: Refresh Token已被用户注销或管理员吊销");
+            // todo 抛出异常or全局异常处理器捕获
+        }
+
+        // 5. 更新refreshToken, 生成新accessToken
+        String newRefreshToken = JwtUtil.generateRefreshToken(tokenInfo.get("subject"),tokenInfo.get("jti"));
+        String newAccessToken = JwtUtil.generateToken(tokenInfo.get("subject"));
+
+        Map<String,String> tokens = new HashMap<>();
+        tokens.put("newRefreshToken", newRefreshToken);
+        tokens.put("newAccessToken", newAccessToken);
+
+        return tokens;
     }
 }
