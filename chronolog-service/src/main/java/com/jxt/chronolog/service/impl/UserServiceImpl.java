@@ -1,0 +1,125 @@
+package com.jxt.chronolog.service.impl;
+
+
+import com.jxt.chronolog.common.constant.StatusConstant;
+import com.jxt.chronolog.common.enums.ResultStatus;
+import com.jxt.chronolog.common.exception.UserException;
+import com.jxt.chronolog.common.utils.JwtUtil;
+import com.jxt.chronolog.common.utils.RedisUtil;
+import com.jxt.chronolog.domain.entity.SecurityUser;
+import com.jxt.chronolog.domain.entity.User;
+import com.jxt.chronolog.domain.mapper.UserMapper;
+import com.jxt.chronolog.service.service.UserService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+
+import static com.jxt.chronolog.common.constant.PrefixConstant.AUTH_USER_KEY_PREFIX;
+
+/**
+ * @description: 用户服务接口实现类
+ * @author: JXT
+ * @date: 2025-09-11 13:52
+ * @version: 1.0
+ */
+@Slf4j
+@Service
+public class UserServiceImpl implements UserService {
+
+    @Autowired
+    private UserMapper userMapper;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private AuthenticationManager authenticationManager;
+
+    @Autowired
+    private RedisUtil redisUtil;
+
+    @Override
+    public User getUserByName(String name) {
+        return userMapper.selectByName(name);
+    }
+
+    @Override
+    public String register(String username, String password, String email) {
+        log.info("注册信息:{}-{}", username, email);
+
+        // 1.检验用户或邮箱是否存在
+        if (userMapper.existByUsernameOrEmail(username, email) != 0) {
+            throw new UserException(ResultStatus.USER_OR_EMAIL_EXIT);
+        }
+
+        // 2.拷贝到User
+        User user = new User();
+
+        //  属性拷贝:用户名、邮箱
+        user.setUsername(username);
+        user.setEmail(email);
+
+        // 密码加密处理
+        user.setPassword(passwordEncoder.encode(password));
+
+        // 设置账号状态: 1-正常, 0-禁用
+        user.setStatus(StatusConstant.ENABLE);
+
+        // 设置创建时间
+        user.setCreatedAt(LocalDateTime.now());
+        user.setUpdatedAt(LocalDateTime.now());
+
+        // 3.添加到数据库
+        userMapper.insert(user);
+
+        return null;
+    }
+
+    @Override
+    public String login(String username, String password) {
+
+
+        // 1.委托AuthenticationManager authenticate进行用户认证
+        UsernamePasswordAuthenticationToken authenticationUser =
+                new UsernamePasswordAuthenticationToken(username, password);
+        Authentication authentication = authenticationManager.authenticate(authenticationUser);
+
+        // 2.获取用户ID,返回的是UserDetails对象
+        SecurityUser securityUser = (SecurityUser) authentication.getPrincipal();
+        String userId = securityUser.getUser().getId();
+
+        // 3.将登录用户的信息存入Redis
+        String key = AUTH_USER_KEY_PREFIX +userId;
+        redisUtil.setObject(key,securityUser);
+
+        log.info("用户登录:{}-{}", username, LocalDateTime.now());
+        // 4.生成token, 并返回
+        return JwtUtil.generateToken(userId);
+    }
+
+    @Override
+    public String logout() {
+
+        // 1.从SecurityContextHolder中获取认证信息
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if(authentication ==null || !authentication.isAuthenticated()) {
+            throw new UserException(ResultStatus.UNAUTHORIZED);
+        }
+
+        // 2.获取用户信息
+        SecurityUser securityUser = (SecurityUser) authentication.getPrincipal();
+
+        // 3.删除Redis中用户缓存
+        String key = "login:"+securityUser.getUser().getId();
+        redisUtil.del(key);
+
+        return "";
+    }
+}
