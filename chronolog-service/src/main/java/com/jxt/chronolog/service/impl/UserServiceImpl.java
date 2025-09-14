@@ -123,9 +123,8 @@ public class UserServiceImpl implements UserService {
         return tokens;
     }
 
-
     @Override
-    public String logout() {
+    public String logout(String refreshToken) {
 
         // 1.从SecurityContextHolder中获取认证信息
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -137,9 +136,17 @@ public class UserServiceImpl implements UserService {
         SecurityUser securityUser = (SecurityUser) authentication.getPrincipal();
 
         // 3.删除Redis中用户缓存
-        String key = "login:" + securityUser.getUser().getId();
+        String key = AUTH_USER_KEY_PREFIX + securityUser.getUser().getId();
         redisUtil.del(key);
+        log.info("退出登录: userId = {}, 删除用户信息", securityUser.getUser().getId());
 
+        // 4. 验证refreshToken，获取Refresh Token中的信息: jti、userId
+        Map<String, String> tokenInfo = JwtUtil.verifyRefreshToken(refreshToken);
+        String refreshKey = REFRESH_TOKEN_KEY_PREFIX + tokenInfo.get("jti");
+        redisUtil.del(refreshKey);
+        log.info("退出登录: userId = {}, 删除Refresh Token缓存", securityUser.getUser().getId());
+
+        SecurityContextHolder.clearContext();
         return "";
     }
 

@@ -4,9 +4,9 @@ package com.jxt.chronolog.web.controller;
 import com.jxt.chronolog.common.model.Result;
 import com.jxt.chronolog.service.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 /**
  * @description: 用户控制器
@@ -23,9 +23,9 @@ public class UserController {
     private UserService userService;
 
     @PostMapping("/logout")
-    public Result<String> logout(){
+    public Result<String> logout(@CookieValue("refreshToken") String refreshToken){
 
-        return Result.success(userService.logout());
+        return Result.success(userService.logout(refreshToken));
     }
 
 }

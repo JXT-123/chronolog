@@ -20,7 +20,7 @@ public interface UserService {
 
     Map<String,String> login(String username, String password);
 
-    String logout();
+    String logout(String refreshToken);
 
     Map<String, String> refreshToken(String refreshToken);
 }
