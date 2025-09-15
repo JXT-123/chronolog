@@ -3,6 +3,7 @@ package com.jxt.chronolog.service.impl;
 
 import com.jxt.chronolog.common.constant.StatusConstant;
 import com.jxt.chronolog.common.enums.ResultStatus;
+import com.jxt.chronolog.common.exception.UserAuthenticationException;
 import com.jxt.chronolog.common.exception.UserException;
 import com.jxt.chronolog.common.utils.JwtUtil;
 import com.jxt.chronolog.common.utils.RedisUtil;
@@ -159,13 +160,14 @@ public class UserServiceImpl implements UserService {
         // 2. 查询redis是否存在缓存
         String refreshKey = REFRESH_TOKEN_KEY_PREFIX + tokenInfo.get("jti");
         if(!redisUtil.hasKey(refreshKey)){
-            log.info("Token刷新错误: Refresh Token已被用户注销或管理员吊销");
-            // todo 抛出异常or全局异常处理器捕获
+            throw new UserAuthenticationException(ResultStatus.UNAUTHORIZED);
         }
 
         // 5. 更新refreshToken, 生成新accessToken
         String newRefreshToken = JwtUtil.generateRefreshToken(tokenInfo.get("subject"),tokenInfo.get("jti"));
         String newAccessToken = JwtUtil.generateToken(tokenInfo.get("subject"));
+        refreshKey = REFRESH_TOKEN_KEY_PREFIX + newRefreshToken;
+        redisUtil.set(refreshKey, newAccessToken, 604800000);
 
         Map<String,String> tokens = new HashMap<>();
         tokens.put("newRefreshToken", newRefreshToken);

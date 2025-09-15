@@ -47,10 +47,16 @@ public class GlobalExceptionHandler {
         return Result.error(e.getStatus());
     }
 
+    @ExceptionHandler(UserAuthenticationException.class)
+    public Result<?> handleUserAuthenticationException(UserAuthenticationException e) {
+        log.info("Token刷新错误: Refresh Token-{}",e.getStatus().getMessage());
+        return Result.error(e.getStatus());
+    }
+
 
     /**
      * 认证异常处理
-     * @param e
+     * @param e 异常
      * @return
      */
     @ExceptionHandler({
