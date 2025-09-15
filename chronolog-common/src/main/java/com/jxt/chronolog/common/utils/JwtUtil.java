@@ -26,8 +26,8 @@ public class JwtUtil {
     // 使用HMAC256算法
     private static final Algorithm ALGORITHM = Algorithm.HMAC256(SECRET);
 
-    // token 有效期: 15min (60 * 60 * 15)
-    private static final long EXPIRE_TIME_MS = 54000;
+    // token 有效期: 15min (60 * 60 * 15 *1000)
+    private static final long EXPIRE_TIME_MS = 54000000;
 
     // refresh token有效期: 7d (60 * 60 * 1000 * 24 * 7)
     private static final long REFRESH_EXPIRE_TIME_MS = 604800000;

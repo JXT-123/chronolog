@@ -13,11 +13,6 @@ class ChronologWebApplicationTests {
 
     @Test
     void contextLoads() {
-        String str = "this is context";
-        String key =  "test";
-        redisUtil.set(key, str);
-
-        System.out.println(redisUtil.get(key));
 
     }
 

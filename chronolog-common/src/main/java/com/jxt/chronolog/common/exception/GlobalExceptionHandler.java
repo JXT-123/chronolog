@@ -9,6 +9,7 @@ import org.springframework.security.authentication.*;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.NoHandlerFoundException;
@@ -88,6 +89,15 @@ public class GlobalExceptionHandler {
         return Result.error(ResultStatus.SYSTEM_ERROR);
     }
 
+
+    /**
+     * 请求方式错误异常
+     */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public Result<?> handleException(HttpRequestMethodNotSupportedException e) {
+        log.error("请求方式异常: {}", e.getMessage(), e);
+        return Result.error(ResultStatus.BAD_REQUEST);
+    }
 
 
     /**
